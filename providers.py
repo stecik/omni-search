@@ -135,6 +135,7 @@ def fastshare_fields(node):
 
 
 def fastshare_video_details(soup):
+    image = soup.select_one('meta[property="og:image"][content]')
     badge = soup.select_one(".vf-hd .icon-hd")
     fields = {normalize(key): value for key, value in fastshare_fields(soup.select_one(".vf-resdur")).items()}
     tracks = {"video": [], "audio": []}
@@ -147,6 +148,7 @@ def fastshare_video_details(soup):
                 tracks[key].append(track)
     resolution = media_resolution(fields.get("rozliseni"))
     return {
+        "thumbnail": preview_image("fastshare", image["content"] if image else None),
         "resolution": resolution, "quality": media_quality(resolution, badge.get_text(strip=True) if badge else None),
         "duration": fields.get("delka"),
         "audio_languages": language_labels(fields.get("audio stopy")),

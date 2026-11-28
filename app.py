@@ -35,7 +35,8 @@ SOURCES = {"all": "Všechny zdroje", **NAMES}
 EXTENSIONS = {"all": "Všechny přípony", **{
     extension: "YouTube" if extension == "youtube" else extension.upper() for extension in sorted(FILE_EXTENSIONS)
 }}
-SORTS = {"format": "Formát a název", "size_desc": "Od největšího", "size_asc": "Od nejmenšího",
+DEFAULT_SORT = "size_desc"
+SORTS = {"size_desc": "Od největšího", "size_asc": "Od nejmenšího", "format": "Formát a název",
          "name_asc": "Název A–Z", "name_desc": "Název Z–A"}
 FILTERS = {
     "kind": ("Typ souboru", KINDS, "ebook"),
@@ -78,7 +79,7 @@ def search_options():
         page = int(request.args.get("page", "1"))
     except ValueError:
         page = 0
-    sort = request.args.get("sort", "format")
+    sort = request.args.get("sort", DEFAULT_SORT)
     if (not 2 <= len(query) <= 180 or not normalize(query)
             or not 1 <= page <= MAX_PAGE or sort not in SORTS):
         raise ValueError("Zadej 2 až 180 znaků a platné filtry hledání.")
@@ -155,7 +156,7 @@ def index():
     result = None
     error = None
     selected = {name: (default,) for name, (_, _, default) in FILTERS.items()}
-    sort = "format"
+    sort = DEFAULT_SORT
     if "q" in request.args:
         try:
             query, selected, sort, page = search_options()

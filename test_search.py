@@ -58,6 +58,11 @@ class VideoResultTests(unittest.TestCase):
         self.assertTrue(row["thumbnail"].endswith("123_3.jpg?v=3"))
         self.assertEqual(row["subtitle_languages"], ["cs"])
         self.assertIsNone(row["language"])
+        status = {"source": "fastshare", "name": "FastShare", "status": "ok", "count": 1, "more": False}
+        with patch("app.search_provider", return_value=(rows, status)), patch("app.save_results"):
+            page = app.test_client().get("/?q=Povidka&kind=video&source=fastshare")
+        preview = BeautifulSoup(page.data, "html.parser").select_one(".media-thumb")
+        self.assertEqual(preview["data-backup-thumbnail"], row["thumbnail"].split("?")[0])
 
     def test_fastshare_details_parse_languages_in_separate_html_nodes(self):
         from providers import fastshare_video_details
@@ -76,7 +81,7 @@ class VideoResultTests(unittest.TestCase):
 
     def test_thumbnail_is_inline_and_links_to_source(self):
         entry = item("youtube", "123456789ab", "Pohádka 4K", "https://www.youtube.com/watch?v=123456789ab",
-                     ext="youtube", thumbnail="https://i.ytimg.com/vi/123456789ab/hqdefault.jpg")
+                     ext="youtube", thumbnail="https://i.ytimg.com/vi/123456789ab/hqdefault.jpg", duration="56:11")
         status = {"source": "youtube", "name": "YouTube", "status": "ok", "count": 1, "more": False}
         with patch("app.search_provider", return_value=([entry], status)), patch("app.save_results"):
             page = app.test_client().get("/?q=Pohadka&kind=video&source=youtube")
@@ -85,9 +90,51 @@ class VideoResultTests(unittest.TestCase):
         preview = soup.select_one(".media-thumb")
         self.assertEqual(preview["href"], entry["url"])
         self.assertEqual(preview.img["src"], entry["thumbnail"])
-        self.assertEqual(soup.select_one(".quality").get_text(strip=True), "4K")
+        self.assertEqual(preview.select_one(".quality").get_text(strip=True), "4K")
+        self.assertEqual(preview.select_one('.preview-stats [data-media="duration"]').get_text(strip=True), "56:11")
         self.assertIsNotNone(soup.select_one(".copy-entry"))
         self.assertIsNone(soup.select_one(".media-preview"))
+
+    def test_file_extensions_fill_preview_slots_without_an_image(self):
+        rows = [
+            item("fastshare", "11", "Povídka.rar", "https://fastshare.cloud/11/povidka.rar"),
+            item("fastshare", "12", "Povídka.mp3", "https://fastshare.cloud/12/povidka.mp3"),
+            item("fastshare", "13", "Povídka.txt", "https://fastshare.cloud/13/povidka.txt"),
+            item("fastshare", "14", "Povídka.mkv", "https://fastshare.cloud/14/povidka.mkv"),
+        ]
+        status = {"source": "fastshare", "name": "FastShare", "status": "ok", "count": len(rows), "more": False}
+        with patch("app.search_provider", return_value=(rows, status)), patch("app.save_results"):
+            page = app.test_client().get("/?q=Povidka&kind=all&source=fastshare")
+        previews = BeautifulSoup(page.data, "html.parser").select(".media-thumb")
+        self.assertEqual({preview.select_one(".preview-extension").get_text(strip=True) for preview in previews},
+                         {"RAR", "MP3", "TXT", "MKV"})
+        self.assertTrue(all(preview.img is None for preview in previews))
+
+    def test_search_defaults_to_largest_and_keeps_size_unknown_last(self):
+        rows = [
+            item("edisk", "1", "A.mp4", "https://www.edisk.cz/stahni/1/a/", 100),
+            item("edisk", "2", "B.mp4", "https://www.edisk.cz/stahni/2/b/", 900),
+            item("edisk", "3", "C.mp4", "https://www.edisk.cz/stahni/3/c/"),
+        ]
+        status = {"source": "edisk", "name": "eDisk", "status": "ok", "count": len(rows), "more": False}
+        with patch("app.search_provider", return_value=(rows, status)), patch("app.save_results"):
+            client = app.test_client()
+            data = client.get("/api/search?q=film&kind=video&source=edisk").get_json()
+            explicit = client.get("/api/search?q=film&kind=video&source=edisk&sort=name_asc").get_json()
+            selector = BeautifulSoup(client.get("/").data, "html.parser").select_one("#sort option[selected]")
+        self.assertEqual(data["sort"], "size_desc")
+        self.assertEqual([row["id"] for row in data["results"]], ["2", "1", "3"])
+        self.assertEqual([row["id"] for row in explicit["results"]], ["1", "2", "3"])
+        self.assertEqual(selector["value"], "size_desc")
+
+    def test_fastshare_file_detail_has_a_validated_backup_image(self):
+        from providers import fastshare_video_details
+
+        prefix = "https://img.fastshare.cloud/upload/tn/202407/"
+        soup = BeautifulSoup(f'<meta property="og:image" content="{prefix}123_7.jpg">', "html.parser")
+        self.assertEqual(fastshare_video_details(soup)["thumbnail"], prefix + "123_7.jpg")
+        soup.meta["content"] = "https://example.org/upload/tn/202407/123_7.jpg"
+        self.assertIsNone(fastshare_video_details(soup)["thumbnail"])
 
     def test_webshare_metadata_uses_actual_audio_and_subtitles(self):
         xml = ElementTree.fromstring("""

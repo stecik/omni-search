@@ -266,16 +266,45 @@ searchForm.addEventListener("submit", () => {
   }
 });
 
-document.querySelectorAll(".media-thumb").forEach(thumb => {
-  const img = thumb.querySelector("img");
-  function hideUnavailableImage() {
-    const result = thumb.closest(".result");
-    result.classList.remove("has-thumbnail");
-    result.querySelector(".metadata").append(thumb.querySelector(".quality"));
-    thumb.remove();
+function loadBackupPreview(thumb) {
+  const backup = thumb.dataset.backupThumbnail;
+  const frame = thumb.querySelector(".preview-image");
+  const current = frame.querySelector("img");
+  if (!backup || current?.src === backup) return;
+  if (current) {
+    current.src = backup;
+    current.hidden = false;
+    return;
   }
-  img.addEventListener("error", hideUnavailableImage, {once: true});
-  if (img.complete && !img.naturalWidth) hideUnavailableImage();
+  const image = new Image(320, 180);
+  image.alt = "";
+  image.loading = "lazy";
+  image.decoding = "async";
+  watchPreview(thumb, image);
+  image.src = backup;
+  frame.append(image);
+}
+
+function watchPreview(thumb, image) {
+  function showImage() {
+    image.hidden = false;
+    thumb.classList.add("has-image");
+  }
+  function hideImage() {
+    image.hidden = true;
+    thumb.classList.remove("has-image");
+    loadBackupPreview(thumb);
+  }
+  image.addEventListener("load", showImage);
+  image.addEventListener("error", hideImage);
+  if (image.complete && image.hasAttribute("src")) {
+    if (image.naturalWidth) showImage();
+    else hideImage();
+  }
+}
+
+document.querySelectorAll(".media-thumb img").forEach(image => {
+  watchPreview(image.closest(".media-thumb"), image);
 });
 
 const mediaLanguages = new Intl.DisplayNames(["cs"], {type: "language"});
@@ -283,9 +312,16 @@ const mediaLanguages = new Intl.DisplayNames(["cs"], {type: "language"});
 function renderMediaDetails(row, data) {
   for (const key of ["quality", "duration", "resolution"]) {
     if (!data[key]) continue;
-    const field = row.querySelector('[data-media="' + key + '"]');
-    field.textContent = data[key];
-    field.hidden = false;
+    for (const field of row.querySelectorAll('[data-media="' + key + '"]')) {
+      field.textContent = data[key];
+      field.hidden = false;
+    }
+  }
+  if (data.thumbnail) {
+    const thumb = row.querySelector(".media-thumb");
+    const image = thumb.querySelector("img");
+    thumb.dataset.backupThumbnail = data.thumbnail;
+    if (!image || image.hidden) loadBackupPreview(thumb);
   }
   for (const key of ["audio_languages", "subtitle_languages"]) {
     const values = data[key]?.map(code => mediaLanguages.of(code));

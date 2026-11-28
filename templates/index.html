@@ -100,24 +100,31 @@
         {% set match_labels = {'epub_candidate': 'Kandidát na EPUB', 'owned': 'Shoda v Calibre', 'possible': 'Možná shoda', 'no_match': 'Bez shody v Calibre'} %}
         {% for entry in result.results %}
         {% set is_media = entry.kind == 'video' or entry.source == 'youtube' %}
-        <li class="result{% if is_media %} media-result{% endif %}{% if entry.thumbnail %} has-thumbnail{% endif %}"
+        {% set extension_label = 'YouTube' if entry.extension == 'youtube' else entry.extension|upper %}
+        <li class="result{% if is_media %} media-result{% endif %}"
           {% if is_media and entry.source in media_sources %}data-media-url="{{ url_for('api_media', source=entry.source, ident=entry.id, slug=entry.detail_slug) if entry.detail_slug else url_for('api_media', source=entry.source, ident=entry.id) }}"{% endif %}>
           <label class="check pick">
             <input type="checkbox" class="entry-check" value="{{ entry.url }}" aria-label="Vybrat {{ entry.name }}">
           </label>
-          {% if is_media and entry.thumbnail %}
-          <a class="media-thumb" href="{{ entry.url }}" target="_blank" rel="noopener noreferrer" aria-label="Otevřít video {{ entry.name }}">
-            <img src="{{ entry.thumbnail }}" alt="" width="320" height="180" loading="lazy" decoding="async">
-            <strong class="quality" data-media="quality"{% if not entry.quality %} hidden{% endif %}>{{ entry.quality or '' }}</strong>
+          <a class="media-thumb" href="{{ entry.url }}" target="_blank" rel="noopener noreferrer" aria-label="Otevřít {{ entry.name }}"
+            {% if entry.source == 'fastshare' and entry.thumbnail and '?' in entry.thumbnail %}data-backup-thumbnail="{{ entry.thumbnail.split('?', 1)[0] }}"{% endif %}>
+            <span class="preview-image">
+              <span class="preview-extension">{{ extension_label }}</span>
+              {% if entry.thumbnail %}<img src="{{ entry.thumbnail }}" alt="" width="320" height="180" loading="lazy" decoding="async">{% endif %}
+              {% if is_media %}<strong class="quality" data-media="quality"{% if not entry.quality %} hidden{% endif %}>{{ entry.quality or '' }}</strong>{% endif %}
+            </span>
+            <span class="preview-stats" aria-hidden="true">
+              <span data-media="duration"{% if not entry.duration %} hidden{% endif %}>{{ entry.duration or '' }}</span>
+              <span data-media="resolution"{% if not entry.resolution %} hidden{% endif %}>{{ entry.resolution or '' }}</span>
+              {% if entry.size_bytes is not none %}<span class="preview-size">{{ entry.size_bytes|filesize }}</span>{% endif %}
+            </span>
           </a>
-          {% endif %}
           <div class="record">
             <a class="filename" href="{{ entry.url }}" target="_blank" rel="noopener noreferrer">{{ entry.name }}</a>
             <div class="metadata">
-              <strong class="format">{{ 'YouTube' if entry.extension == 'youtube' else entry.extension|upper }}</strong>
+              <strong class="format">{{ extension_label }}</strong>
               {% if entry.source != 'youtube' %}<span>{{ providers[entry.source] }}</span>{% endif %}
               {% if is_media %}
-              {% if not entry.thumbnail %}<strong class="quality" data-media="quality"{% if not entry.quality %} hidden{% endif %}>{{ entry.quality or '' }}</strong>{% endif %}
               {% if entry.size_bytes is not none %}<span class="media-fact">{{ entry.size_bytes|filesize }}</span>{% endif %}
               <span class="media-fact" data-media="duration" aria-label="Délka"{% if not entry.duration %} hidden{% endif %}>{{ entry.duration or '' }}</span>
               <span class="media-fact" data-media="resolution" aria-label="Rozlišení"{% if not entry.resolution %} hidden{% endif %}>{{ entry.resolution or '' }}</span>

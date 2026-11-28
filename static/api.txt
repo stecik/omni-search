@@ -5,7 +5,7 @@ kind: ebook, audio, video, all
 language: cs, en, es, all. Starší cs-en odpovídá cs a en.
 source: webshare, fastshare, edisk, datoid, youtube, all
 ext: přípona bez tečky, například mp3, mkv nebo rar. Hodnota youtube vybírá odkazy na YouTube.
-sort: format (výchozí), size_desc, size_asc, name_asc, name_desc. Řadí výsledky aktuální stránky.
+sort: size_desc (výchozí), size_asc, format, name_asc, name_desc. Řadí výsledky aktuální stránky.
 
 Pole results[].url obsahuje odkaz pro JDownloader nebo přehrávač zdroje.
 Pole thumbnail, duration, resolution, quality a subtitle_languages obsahují údaje známé z výsledků vyhledávání. Pokud zdroj údaj neposkytl, může být pole prázdné. Kvalita nebo jazyk se mohou odvodit z označení v názvu souboru.
