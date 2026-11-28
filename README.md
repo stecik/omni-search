@@ -16,7 +16,7 @@ Otevři [OmniSearch](http://127.0.0.1:8094/). Pokud chceš porovnávat e-knihy s
 
 [Dokumentace HTTP API](static/api.txt) popisuje hledání, návrhy dotazů, metadata videí a kopírování přímých odkazů. Našeptávač se dotazuje FastShare a YouTube podle zvolených zdrojů. Nedávné dotazy se ukládají lokálně v prohlížeči.
 
-## Poděkování
+## Zdroj obrázku v záhlaví
 
 [John Burston, portolánová mapa Atlantiku (1660), Bodleian Libraries](https://commons.wikimedia.org/wiki/File:Bodleian_Libraries,_Portolan_chart_of_the_Atlantic_Ocean_off_Europe_(upper_half).jpg), volné dílo.
 
