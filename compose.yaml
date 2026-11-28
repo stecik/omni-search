@@ -1,0 +1,18 @@
+name: omni-search
+services:
+  omni-search:
+    build: .
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:8094:8094"
+    volumes:
+      - "${CALIBRE_LIBRARY:-calibre-empty}:/books:ro"
+      - catalog:/data
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8094/health', timeout=3)"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+volumes:
+  catalog: {}
+  calibre-empty: {}

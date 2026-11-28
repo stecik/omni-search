@@ -1,0 +1,180 @@
+<!doctype html>
+<html lang="cs">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>OmniSearch</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+  <script defer src="{{ url_for('static', filename='search.js') }}"></script>
+</head>
+<body>
+  <header class="masthead">
+    <div class="layout masthead-inner">
+      <div class="masthead-tools">
+        <span class="compass" aria-hidden="true">✦</span>
+        <a href="{{ url_for('static', filename='api.txt') }}">HTTP API <span aria-hidden="true">↗</span></a>
+      </div>
+      <h1>OmniSearch</h1>
+      <p>Vyhledávání e-knih, audioknih a videí.</p>
+    </div>
+  </header>
+  <main class="layout">
+    <search>
+      <form method="get" action="{{ url_for('index') }}">
+        <div class="primary">
+          <div class="field">
+            <label for="q">Název, autor nebo název souboru</label>
+            <div class="query-input">
+              <input id="q" name="q" type="search" required minlength="2" maxlength="180" placeholder="Např. Lewis Carroll"
+                enterkeyhint="search" autocapitalize="none" spellcheck="false" autocomplete="off" value="{{ request.args.get('q', '') }}">
+              <ul class="suggestions" id="query-suggestions" role="listbox" aria-label="Návrhy hledání" hidden></ul>
+            </div>
+          </div>
+          <button type="submit">Hledat</button>
+        </div>
+        <div class="filters">
+          {% for name, (title, options, _) in filters.items() %}
+          <div class="field">
+            {% set labels = namespace(selected=[]) %}
+            {% for key in selected[name] %}
+              {% set labels.selected = labels.selected + [options[key]] %}
+            {% endfor %}
+            <span class="field-label" id="{{ name }}-label">{{ title }}</span>
+            <details class="multi-select" name="search-filters">
+              <summary aria-labelledby="{{ name }}-label {{ name }}-selection">
+                <span id="{{ name }}-selection" class="filter-selection">{{ labels.selected|join(', ') }}</span>
+              </summary>
+              <div class="filter-options" role="group" aria-labelledby="{{ name }}-label">
+                {% for key, label in options.items() %}
+                <label class="filter-option">
+                  <input type="checkbox" name="{{ name }}" value="{{ key }}" data-label="{{ label }}"{% if key in selected[name] %} checked{% endif %}>
+                  <span>{{ label }}</span>
+                </label>
+                {% endfor %}
+              </div>
+            </details>
+          </div>
+          {% endfor %}
+          <div class="field">
+            <label for="sort">Řazení</label>
+            <select name="sort" id="sort">
+              {% for key, label in sorts.items() %}
+              <option value="{{ key }}"{% if sort == key %} selected{% endif %}>{{ label }}</option>
+              {% endfor %}
+            </select>
+          </div>
+        </div>
+      </form>
+    </search>
+    <p id="search-progress" role="status"></p>
+    {% if error %}<p class="error" role="alert">{{ error }}</p>{% endif %}
+    {% if result %}
+    <section class="result-section" aria-labelledby="results-heading">
+      <div class="section-heading">
+        <h2 id="results-heading">Výsledky <span>{{ result.results|length }}</span></h2>
+        <p class="calibre">Calibre · {% if result.calibre.status == 'ok' %}{{ result.calibre.count }} titulů{% else %}nedostupné{% endif %}</p>
+      </div>
+      <ul class="sources" aria-label="Stav úložišť">
+        {% for source in result.sources %}
+          <li class="{{ source.status }}"><strong>{{ source.name }}</strong> ·
+          {% if source.status == 'error' %}<span>{{ source.detail }}</span>
+          {% else %}{{ source.count }}{% if source.status == 'partial' %} · částečné výsledky{% endif %}{% endif %}</li>
+        {% endfor %}
+      </ul>
+      {% if result.has_next or result.page > 1 %}
+      {% if sort != 'format' %}<p class="sort-note">Řazení platí pro aktuální stránku.</p>{% endif %}
+      {% endif %}
+      {% if result.catalog == 'unavailable' %}<p class="error">Lokální katalog není dostupný.</p>{% endif %}
+      {% if result.results %}
+      <div class="actions">
+        <label class="check"><input type="checkbox" id="select-all"> Vybrat všechny</label>
+        <button id="copy-selected" type="button" disabled>Kopírovat pro JDownloader</button>
+        <span id="selection-count"></span>
+      </div>
+      <p id="copy-status" role="status"></p>
+      <div id="copy-fallback" hidden>
+        <label for="manual-links">Odkazy pro ruční zkopírování</label>
+        <textarea id="manual-links" readonly rows="4"></textarea>
+      </div>
+      <ul class="results">
+        {% set match_labels = {'epub_candidate': 'Kandidát na EPUB', 'owned': 'Shoda v Calibre', 'possible': 'Možná shoda', 'no_match': 'Bez shody v Calibre'} %}
+        {% for entry in result.results %}
+        {% set is_media = entry.kind == 'video' or entry.source == 'youtube' %}
+        <li class="result{% if is_media %} media-result{% endif %}{% if entry.thumbnail %} has-thumbnail{% endif %}"
+          {% if is_media and entry.source in media_sources %}data-media-url="{{ url_for('api_media', source=entry.source, ident=entry.id, slug=entry.detail_slug) if entry.detail_slug else url_for('api_media', source=entry.source, ident=entry.id) }}"{% endif %}>
+          <label class="check pick">
+            <input type="checkbox" class="entry-check" value="{{ entry.url }}" aria-label="Vybrat {{ entry.name }}">
+          </label>
+          {% if is_media and entry.thumbnail %}
+          <a class="media-thumb" href="{{ entry.url }}" target="_blank" rel="noopener noreferrer" aria-label="Otevřít video {{ entry.name }}">
+            <img src="{{ entry.thumbnail }}" alt="" width="320" height="180" loading="lazy" decoding="async">
+            <strong class="quality" data-media="quality"{% if not entry.quality %} hidden{% endif %}>{{ entry.quality or '' }}</strong>
+          </a>
+          {% endif %}
+          <div class="record">
+            <a class="filename" href="{{ entry.url }}" target="_blank" rel="noopener noreferrer">{{ entry.name }}</a>
+            <div class="metadata">
+              <strong class="format">{{ 'YouTube' if entry.extension == 'youtube' else entry.extension|upper }}</strong>
+              {% if entry.source != 'youtube' %}<span>{{ providers[entry.source] }}</span>{% endif %}
+              {% if is_media %}
+              {% if not entry.thumbnail %}<strong class="quality" data-media="quality"{% if not entry.quality %} hidden{% endif %}>{{ entry.quality or '' }}</strong>{% endif %}
+              {% if entry.size_bytes is not none %}<span class="media-fact">{{ entry.size_bytes|filesize }}</span>{% endif %}
+              <span class="media-fact" data-media="duration" aria-label="Délka"{% if not entry.duration %} hidden{% endif %}>{{ entry.duration or '' }}</span>
+              <span class="media-fact" data-media="resolution" aria-label="Rozlišení"{% if not entry.resolution %} hidden{% endif %}>{{ entry.resolution or '' }}</span>
+              {% else %}
+              {% if entry.size_bytes is not none %}<span>{{ entry.size_bytes|filesize }}</span>{% endif %}
+              {% if entry.duration %}<span>{{ entry.duration }}</span>{% endif %}
+              <span>{{ entry.language|upper if entry.language else 'Jazyk neověřen' }}</span>
+              {% endif %}
+              {% if entry.kind == 'archive' %}<span>Obsah archivu neověřen</span>{% endif %}
+              {% if entry.kind == 'audio' and entry.extension not in ('m4b', 'youtube') %}<span>Typ audia neověřen</span>{% endif %}
+            </div>
+            {% if is_media %}
+            <dl class="media-details">
+              <div data-detail="audio_languages"{% if not entry.language %} hidden{% endif %}>
+                <dt>Zvuk</dt>
+                <dd>{{ media_languages.get(entry.language, entry.language|upper) }} <span class="media-inference">(podle názvu)</span></dd>
+              </div>
+              <div data-detail="subtitle_languages"{% if not entry.subtitle_languages and not entry.has_captions %} hidden{% endif %}>
+                <dt>Titulky</dt>
+                <dd>{% for language in entry.subtitle_languages %}{{ media_languages.get(language, language|upper) }}{% if not loop.last %}, {% endif %}{% else %}Dostupné{% endfor %}{% if entry.subtitle_languages %} <span class="media-inference">(podle názvu)</span>{% endif %}</dd>
+              </div>
+            </dl>
+            <div class="media-technical" hidden></div>
+            {% endif %}
+            {% if entry.library.status in match_labels %}
+            <div class="match {{ entry.library.status }}">{{ match_labels[entry.library.status] }}
+              {% for book in entry.library.books %}<span> · {{ book.title }}{% if book.languages %} ({{ book.languages|join(', ')|upper }}){% endif %}{% if book.formats %} · {{ book.formats|join(', ') }}{% endif %}</span>{% endfor %}
+            </div>
+            {% endif %}
+          </div>
+          {% if is_media or entry.direct_supported %}
+          <div class="result-actions">
+            {% if is_media %}
+            <button class="copy-entry secondary" data-url="{{ entry.url }}" type="button" aria-label="Kopírovat odkaz na {{ entry.name }}">Kopírovat odkaz</button>
+            {% endif %}
+            {% if entry.direct_supported %}
+            <button class="direct secondary" data-id="{{ entry.id }}" type="button" aria-label="Získat přímý odkaz na {{ entry.name }}">Přímý odkaz</button>
+            {% endif %}
+          </div>
+          {% endif %}
+        </li>
+        {% endfor %}
+      </ul>
+      {% else %}
+      <p class="empty">Pro zvolený dotaz a filtry tu nejsou žádné výsledky.</p>
+      {% endif %}
+      {% if previous_url or next_url %}
+      <nav class="pagination" aria-label="Stránky výsledků">
+        {% if previous_url %}<a href="{{ previous_url }}">Předchozí</a>{% endif %}
+        <span>Stránka {{ result.page }}</span>
+        {% if next_url %}<a href="{{ next_url }}">Další</a>{% endif %}
+      </nav>
+      {% endif %}
+    </section>
+    {% else %}
+    <p class="scope">Webshare · FastShare · eDisk · Datoid · YouTube</p>
+    {% endif %}
+  </main>
+</body>
+</html>

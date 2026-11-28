@@ -1,0 +1,27 @@
+GET /api/search?q=Tolkien&kind=audio&kind=video&language=cs&language=en&source=webshare&source=youtube&sort=size_desc&page=1
+
+Parametry kind, language, source a ext lze uvést opakovaně.
+kind: ebook, audio, video, all
+language: cs, en, es, all. Starší cs-en odpovídá cs a en.
+source: webshare, fastshare, edisk, datoid, youtube, all
+ext: přípona bez tečky, například mp3, mkv nebo rar. Hodnota youtube vybírá odkazy na YouTube.
+sort: format (výchozí), size_desc, size_asc, name_asc, name_desc. Řadí výsledky aktuální stránky.
+
+Pole results[].url obsahuje odkaz pro JDownloader nebo přehrávač zdroje.
+Pole thumbnail, duration, resolution, quality a subtitle_languages obsahují údaje známé z výsledků vyhledávání. Pokud zdroj údaj neposkytl, může být pole prázdné. Kvalita nebo jazyk se mohou odvodit z označení v názvu souboru.
+Pole sources ukazuje dostupnost a stav stránkování každého zdroje.
+YouTube v typu Audio hledá audioknihy, četby a dramatizace. V typu Video hledá videa obecně.
+
+GET /api/suggestions?q=rozpracovany-dotaz&source=fastshare&source=youtube
+Odpověď obsahuje pole suggestions, nejvýše osm návrhů.
+
+GET /api/media/webshare/IDENT
+GET /api/media/fastshare/IDENT?slug=NAZEV-SOUBORU
+GET /api/media/youtube/VIDEO_ID
+Podrobnosti k videu podle možností zdroje. FastShare slug je poslední část cesty z výsledku vyhledávání, bez koncového lomítka.
+
+POST /api/direct/webshare
+Content-Type: application/json
+{"id":"IDENT"}
+
+GET /health

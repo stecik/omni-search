@@ -1,0 +1,22 @@
+# Local configuration and data
+.env
+.env.*
+!.env.example
+compose.override.yaml
+compose.override.yml
+/audiobook-audit/
+/data/
+*.db
+*.db-*
+*.sqlite
+*.sqlite-*
+*.sqlite3
+*.sqlite3-*
+*.log
+
+# Python and OS files
+__pycache__/
+.venv/
+.pytest_cache/
+.DS_Store
+Thumbs.db

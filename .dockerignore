@@ -1,0 +1,9 @@
+*
+!app.py
+!library.py
+!providers.py
+!requirements.txt
+!templates/
+!templates/**
+!static/
+!static/**
