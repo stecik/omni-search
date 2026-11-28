@@ -19,3 +19,7 @@ Otevři [OmniSearch](http://127.0.0.1:8094/). Pokud chceš porovnávat e-knihy s
 ## Poděkování
 
 [John Burston, portolánová mapa Atlantiku (1660), Bodleian Libraries](https://commons.wikimedia.org/wiki/File:Bodleian_Libraries,_Portolan_chart_of_the_Atlantic_Ocean_off_Europe_(upper_half).jpg), volné dílo.
+
+## Licence
+
+[MIT](LICENSE)
